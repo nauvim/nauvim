@@ -409,19 +409,7 @@ static void configure_grid(Windows* windows, FlValue* args) {
   geometry.base_height = std::min(dimension(args, "base_height"), G_MAXINT - min_height);
   geometry.min_width = geometry.base_width + geometry.width_inc;
   geometry.min_height = geometry.base_height + min_height;
-  gtk_window_set_geometry_hints(windows->main, nullptr, &geometry,
-      static_cast<GdkWindowHints>(GDK_HINT_BASE_SIZE | GDK_HINT_MIN_SIZE | GDK_HINT_RESIZE_INC));
-  GdkWindow* window = gtk_widget_get_window(GTK_WIDGET(windows->main));
-  if (nauvim_window_mode_pending(windows->main) || !window || (gdk_window_get_state(window) &
-      (GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN | GDK_WINDOW_STATE_TILED))) return;
-  int width, height;
-  gtk_window_get_size(windows->main, &width, &height);
-  const int snapped_width = geometry.base_width +
-      std::max(1, (width - geometry.base_width) / geometry.width_inc) * geometry.width_inc;
-  const int snapped_height = std::max(geometry.min_height, geometry.base_height +
-      std::max(1, (height - geometry.base_height) / geometry.height_inc) * geometry.height_inc);
-  if (width != snapped_width || height != snapped_height)
-    gtk_window_resize(windows->main, snapped_width, snapped_height);
+  nauvim_configure_grid(windows->main, geometry);
 }
 static gboolean certificate(WebKitWebView* view, const gchar* uri, GTlsCertificate* cert,
                             GTlsCertificateFlags errors, gpointer data) {

@@ -2,6 +2,11 @@
 
 #include <cmath>
 
+#if defined(NAUVIM_TEST_X11) && defined(GDK_WINDOWING_X11)
+#include <gdk/gdkx.h>
+#include <X11/Xutil.h>
+#endif
+
 namespace {
 void appearance_and_dimensions() {
   GtkWindow* window = GTK_WINDOW(gtk_window_new(GTK_WINDOW_TOPLEVEL));
@@ -29,6 +34,15 @@ void appearance_and_dimensions() {
   gtk_widget_destroy(GTK_WIDGET(window));
 }
 
+void emit_window_state(GtkWindow* window, GdkWindowState changed, GdkWindowState state) {
+  GdkEventWindowState event = {};
+  event.type = GDK_WINDOW_STATE;
+  event.changed_mask = changed;
+  event.new_window_state = state;
+  gboolean handled = FALSE;
+  g_signal_emit_by_name(window, "window-state-event", &event, &handled);
+}
+
 void startup_transition() {
   const WindowMode modes[] = {WindowMode::maximized, WindowMode::fullscreen};
   for (const auto mode : modes) {
@@ -38,12 +52,9 @@ void startup_transition() {
     nauvim_configure_window(window, options);
     g_assert_true(nauvim_window_mode_pending(window));
 
-    GdkEventWindowState event = {};
-    event.type = GDK_WINDOW_STATE;
-    event.new_window_state = mode == WindowMode::maximized
+    const auto flag = mode == WindowMode::maximized
         ? GDK_WINDOW_STATE_MAXIMIZED : GDK_WINDOW_STATE_FULLSCREEN;
-    gboolean handled = FALSE;
-    g_signal_emit_by_name(window, "window-state-event", &event, &handled);
+    emit_window_state(window, flag, flag);
     g_assert_false(nauvim_window_mode_pending(window));
 
     nauvim_configure_window(window, options);
@@ -81,6 +92,65 @@ void waits_for_configuration_and_first_frame() {
   }
 }
 
+#if defined(NAUVIM_TEST_X11) && defined(GDK_WINDOWING_X11)
+void assert_grid_hints(GtkWindow* window, bool increments) {
+  auto* native = gtk_widget_get_window(GTK_WIDGET(window));
+  auto* display = GDK_WINDOW_XDISPLAY(native);
+  const auto xid = GDK_WINDOW_XID(native);
+  XSizeHints hints = {};
+  long supplied = 0;
+
+  // Allow GTK's queued resize to publish the hints on the X11 window.
+  const gint64 deadline = g_get_monotonic_time() + G_TIME_SPAN_SECOND;
+  do {
+    g_main_context_iteration(nullptr, FALSE);
+    if (XGetWMNormalHints(display, xid, &hints, &supplied) &&
+        (hints.flags & PBaseSize) && static_cast<bool>(hints.flags & PResizeInc) == increments)
+      break;
+    g_usleep(1000);
+  } while (g_get_monotonic_time() < deadline);
+
+  g_assert_true(hints.flags & PMinSize);
+  g_assert_true(hints.flags & PBaseSize);
+  g_assert_cmpint(hints.base_height, ==, 96);
+  g_assert_cmpint(hints.min_height, ==, 132);
+  g_assert_cmpint(static_cast<bool>(hints.flags & PResizeInc), ==, increments);
+  if (increments) {
+    g_assert_cmpint(hints.width_inc, ==, 9);
+    g_assert_cmpint(hints.height_inc, ==, 18);
+  }
+}
+
+void grid_hints_follow_maximized_state() {
+  if (!GDK_IS_X11_DISPLAY(gdk_display_get_default())) {
+    g_test_skip("Requires an X11 display");
+    return;
+  }
+
+  GtkWindow* window = GTK_WINDOW(gtk_window_new(GTK_WINDOW_TOPLEVEL));
+  GdkGeometry grid = {};
+  grid.width_inc = grid.min_width = 9;
+  grid.height_inc = 18;
+  grid.base_height = 96;
+  grid.min_height = 132;
+  nauvim_configure_grid(window, grid);
+
+  WindowOptions options;
+  options.mode = WindowMode::maximized;
+  options.decorated = false;
+  nauvim_configure_window(window, options);
+  nauvim_window_first_frame(window);
+  assert_grid_hints(window, false);
+
+  emit_window_state(window, GDK_WINDOW_STATE_MAXIMIZED, GDK_WINDOW_STATE_MAXIMIZED);
+  assert_grid_hints(window, false);
+
+  emit_window_state(window, GDK_WINDOW_STATE_MAXIMIZED, static_cast<GdkWindowState>(0));
+  assert_grid_hints(window, true);
+  gtk_widget_destroy(GTK_WIDGET(window));
+}
+#endif
+
 void unconfirmed_startup_mode_expires() {
   GtkWindow* window = GTK_WINDOW(gtk_window_new(GTK_WINDOW_TOPLEVEL));
   WindowOptions options;
@@ -109,5 +179,8 @@ int main(int argc, char** argv) {
   g_test_add_func("/window/waits_for_configuration_and_first_frame",
                   waits_for_configuration_and_first_frame);
   g_test_add_func("/window/unconfirmed_startup_mode_expires", unconfirmed_startup_mode_expires);
+#if defined(NAUVIM_TEST_X11) && defined(GDK_WINDOWING_X11)
+  g_test_add_func("/window/grid_hints_follow_maximized_state", grid_hints_follow_maximized_state);
+#endif
   return g_test_run();
 }
