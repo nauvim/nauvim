@@ -224,7 +224,7 @@ class _NauvimWelcomeState extends State<NauvimWelcome> {
     if (_itemKeys.length > count) {
       _itemKeys.removeRange(count, _itemKeys.length);
     }
-    return Focus(
+    final page = Focus(
       focusNode: _pageFocus,
       autofocus: true,
       onKeyEvent: _key,
@@ -356,6 +356,16 @@ class _NauvimWelcomeState extends State<NauvimWelcome> {
           ),
         ),
       ),
+    );
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: () {
+        if (_pageFocus.hasFocus || controller.closing) return;
+        (_typing ? _hostFocus : _pageFocus).requestFocus();
+      },
+      child: page,
     );
   }
 }
