@@ -25,5 +25,11 @@ an Apple Developer Program membership.
 3. Merge the pull request. When the release run succeeds, check the new version on
    [GitHub Releases](https://github.com/nauvim/nauvim/releases).
 
+## Retry a release
+
 For a transient failure, rerun the workflow from **Actions**. A retry reuses
 the tag when it points to the same merged commit.
+
+If the merge did not start the release jobs, open **Actions → Desktop release**
+and choose **Run workflow**. Select `main` and enter the merged release pull
+request number. The new run uses the commit from that pull request.

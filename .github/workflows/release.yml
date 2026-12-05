@@ -1,9 +1,15 @@
 name: Desktop release
 
 on:
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [closed]
+  workflow_dispatch:
+    inputs:
+      pull_request_number:
+        description: Merged release pull request number
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -22,12 +28,15 @@ jobs:
   tag:
     name: Tag the merged release
     if: >-
-      github.event.pull_request.merged == true &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.event.pull_request.head.ref, 'release/')
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+        (github.event.pull_request.merged == true &&
+         github.event.pull_request.head.repo.full_name == github.repository &&
+         startsWith(github.event.pull_request.head.ref, 'release/')))
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      pull-requests: read
     outputs:
       tag: ${{ steps.release.outputs.tag }}
       commit: ${{ steps.release.outputs.commit }}
@@ -35,9 +44,24 @@ jobs:
       - name: Read the version and merged commit
         id: release
         env:
-          RELEASE_BRANCH: ${{ github.event.pull_request.head.ref }}
-          MERGE_COMMIT: ${{ github.event.pull_request.merge_commit_sha }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_PR: ${{ github.event.pull_request.number || inputs.pull_request_number }}
         run: |
+          if [[ ! "$RELEASE_PR" =~ ^[1-9][0-9]*$ ]]; then
+            echo 'Expected a release pull request number.' >&2
+            exit 1
+          fi
+
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$RELEASE_PR")
+          if ! jq -e --arg repo "$GITHUB_REPOSITORY" \
+            '.merged == true and .base.ref == "main" and .head.repo.full_name == $repo' \
+            <<< "$pr" > /dev/null; then
+            echo "Pull request $RELEASE_PR must be merged into main from this repository." >&2
+            exit 1
+          fi
+
+          RELEASE_BRANCH=$(jq -er '.head.ref' <<< "$pr")
+          MERGE_COMMIT=$(jq -er '.merge_commit_sha' <<< "$pr")
           if [[ ! "$RELEASE_BRANCH" =~ ^release/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
             echo "Expected a release/vX.Y.Z branch. Got $RELEASE_BRANCH." >&2
             exit 1
