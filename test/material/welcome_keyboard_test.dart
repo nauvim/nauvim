@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -101,6 +102,76 @@ Future<void> manualEntry(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('clicking the welcome page restores menu focus after an error', (
+    tester,
+  ) async {
+    final (:engine, :controller) = await welcome(tester);
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(controller.connecting, isTrue);
+
+    const message = 'Connection failed';
+    engine.emit(
+      const UiUpdate(kind: 'welcome', message: message, hosts: [], fonts: []),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(SelectableText), findsOneWidget);
+    expect(selectedItem(tester), 'Default host');
+
+    final page = tester.getRect(find.byType(NauvimWelcome));
+    final description = find.text(
+      'Choose a destination to start or resume a session.',
+    );
+    for (final target in [
+      page.bottomRight - const Offset(10, 10),
+      tester.getCenter(description),
+    ]) {
+      await tester.tap(
+        find.byType(SelectableText),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      await key(tester, LogicalKeyboardKey.keyJ);
+      expect(selectedItem(tester), 'Default host');
+
+      await tester.tapAt(target, kind: PointerDeviceKind.mouse);
+      await tester.pump();
+      await key(tester, LogicalKeyboardKey.keyJ);
+      expect(selectedItem(tester), 'local');
+      await key(tester, LogicalKeyboardKey.keyK);
+      expect(selectedItem(tester), 'Default host');
+      expect(controller.errors, [message]);
+    }
+    expect(engine.defaults, hasLength(1));
+    expect(engine.connections, isEmpty);
+  });
+
+  testWidgets('clicking the welcome page restores focus to the host draft', (
+    tester,
+  ) async {
+    final (:engine, :controller) = await welcome(tester);
+    await manualEntry(tester);
+    tester.testTextInput.enterText('draft-host');
+    controller.reportError('An unrelated diagnostic');
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.byType(SelectableText),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
+    expect(hostField(tester).focusNode!.hasFocus, isFalse);
+
+    final page = tester.getRect(find.byType(NauvimWelcome));
+    await tester.tapAt(
+      page.bottomRight - const Offset(10, 10),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
+    expect(hostField(tester).focusNode!.hasPrimaryFocus, isTrue);
+    expect(hostField(tester).controller!.text, 'draft-host');
+    expect(engine.connections, isEmpty);
+  });
+
   testWidgets('keeps lowercase j navigation and handles capital J as Shift-j', (
     tester,
   ) async {
