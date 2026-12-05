@@ -1749,7 +1749,7 @@ dependencies = [
 
 [[package]]
 name = "nauvim-flutter"
-version = "1.0.2"
+version = "1.0.3"
 dependencies = [
  "dirs",
  "flutter_rust_bridge",
