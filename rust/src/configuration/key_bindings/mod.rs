@@ -40,6 +40,7 @@ impl Context {
             (Self::Welcome, "select_previous") => KeyAction::SelectPrevious,
             (Self::Welcome, "activate") => KeyAction::Activate,
             (Self::Welcome, "back") => KeyAction::Back,
+            (Self::Welcome, "cancel_connection") => KeyAction::CancelConnection,
             (Self::Welcome, "quit") => KeyAction::Quit,
             (Self::Clipboard, "copy") => KeyAction::Copy,
             (Self::Clipboard, "paste") => KeyAction::Paste,

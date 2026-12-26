@@ -311,6 +311,59 @@ void main() {
     expect(engine.defaults, hasLength(2));
   });
 
+  testWidgets('Ctrl-c cancels a pending connection and allows a retry', (
+    tester,
+  ) async {
+    final (:engine, :controller) = await welcome(tester);
+    await tester.tap(find.widgetWithText(ListTile, 'work'));
+    await tester.pump();
+    expect(engine.connections.single.$1, 'work');
+    expect(find.textContaining('Ctrl-c/Esc: cancel'), findsOneWidget);
+
+    await key(tester, LogicalKeyboardKey.keyC);
+    expect(engine.detaches, 0);
+    await controlKey(tester, LogicalKeyboardKey.keyC);
+    expect(engine.detaches, 1);
+
+    await returnToWelcome(tester, engine);
+    expect(controller.errors, isEmpty);
+    expect(selectedItem(tester), 'work');
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(engine.connections, hasLength(2));
+  });
+
+  testWidgets('remaps cancellation without leaving host text entry', (
+    tester,
+  ) async {
+    final (:engine, :controller) = await welcome(
+      tester,
+      keyBindings: const KeyBindings(
+        welcome: [
+          KeyBinding(key: 'c', modifiers: 1),
+          KeyBinding(
+            key: 'g',
+            modifiers: 1,
+            action: KeyAction.cancelConnection,
+          ),
+        ],
+        clipboard: [],
+        webview: [],
+      ),
+    );
+    await manualEntry(tester);
+    tester.testTextInput.enterText('ssh-host');
+    await controlKey(tester, LogicalKeyboardKey.keyG);
+    expect(hostField(tester).focusNode!.hasFocus, isTrue);
+
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(controller.connecting, isTrue);
+    expect(find.textContaining('Ctrl-g/Esc: cancel'), findsOneWidget);
+    await controlKey(tester, LogicalKeyboardKey.keyC);
+    expect(engine.detaches, 0);
+    await controlKey(tester, LogicalKeyboardKey.keyG);
+    expect(engine.detaches, 1);
+  });
+
   testWidgets('navigates vertically with jk and keeps named local distinct', (
     tester,
   ) async {

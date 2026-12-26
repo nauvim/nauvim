@@ -2221,6 +2221,7 @@ impl SseDecode for crate::api::keys::KeyAction {
             9 => crate::api::keys::KeyAction::GoForward,
             10 => crate::api::keys::KeyAction::Close,
             11 => crate::api::keys::KeyAction::FocusEditor,
+            12 => crate::api::keys::KeyAction::CancelConnection,
             _ => unreachable!("Invalid variant for KeyAction: {}", inner),
         };
     }
@@ -3598,6 +3599,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::keys::KeyAction {
             Self::GoForward => 9.into_dart(),
             Self::Close => 10.into_dart(),
             Self::FocusEditor => 11.into_dart(),
+            Self::CancelConnection => 12.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -4116,6 +4118,7 @@ impl SseEncode for crate::api::keys::KeyAction {
                 crate::api::keys::KeyAction::GoForward => 9,
                 crate::api::keys::KeyAction::Close => 10,
                 crate::api::keys::KeyAction::FocusEditor => 11,
+                crate::api::keys::KeyAction::CancelConnection => 12,
                 _ => {
                     unimplemented!("");
                 }

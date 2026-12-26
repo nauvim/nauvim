@@ -70,10 +70,13 @@ Printable characters name themselves, as in `Ctrl-+`. Use `Minus` and
 
 ### Welcome actions
 
+This example replaces `Ctrl-c` with `Ctrl-g` for cancelling a connection.
+`Esc` still works.
+
 ```lua
 welcome = {
-    q = false,
-    ["Ctrl-q"] = "quit",
+    ["Ctrl-c"] = false,
+    ["Ctrl-g"] = "cancel_connection",
 },
 ```
 
@@ -83,6 +86,7 @@ welcome = {
 | `select_previous` | Moves up, wrapping at the start | `k`, `Up`, `Shift-Tab`, `Ctrl-p` |
 | `activate` | Connects to the selected or typed destination | `Enter`, `NumpadEnter`, with any combination of modifiers |
 | `back` | Leaves text entry or cancels a pending connection | `Esc`, with any combination of modifiers |
+| `cancel_connection` | Cancels a pending connection only | `Ctrl-c` |
 | `quit` | Closes Nauvim, preserving the host Neovim | `q` |
 
 **Done** in the text field uses the plain `Enter` binding. Each modifier
