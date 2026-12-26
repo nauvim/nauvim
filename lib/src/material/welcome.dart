@@ -165,17 +165,16 @@ class _NauvimWelcomeState extends State<NauvimWelcome> {
       if (event is KeyDownEvent) unawaited(widget.controller.close());
       return KeyEventResult.handled;
     }
-    if (action == KeyAction.back) {
-      if (widget.controller.connecting) {
-        if (event is KeyDownEvent) unawaited(widget.controller.detach());
-        return KeyEventResult.handled;
-      }
-      if (_typing) {
+    if (widget.controller.connecting &&
+        (action == KeyAction.cancelConnection || action == KeyAction.back)) {
+      if (event is KeyDownEvent) unawaited(widget.controller.detach());
+      return KeyEventResult.handled;
+    }
+    if (_typing) {
+      if (action == KeyAction.back) {
         _back();
         return KeyEventResult.handled;
       }
-    }
-    if (_typing) {
       if (action == KeyAction.activate) {
         if (event is KeyDownEvent) _connectHost();
         return KeyEventResult.handled;
@@ -200,6 +199,21 @@ class _NauvimWelcomeState extends State<NauvimWelcome> {
     if (delta == null) return KeyEventResult.ignored;
     _move(delta);
     return KeyEventResult.handled;
+  }
+
+  String _keyHints() {
+    final controller = widget.controller;
+    String hint(KeyAction action) =>
+        controller.keyBindings.hint(KeyContext.welcome, action);
+
+    if (controller.connecting) {
+      return '${hint(KeyAction.cancelConnection)}: cancel · ${hint(KeyAction.quit)}: quit';
+    }
+    if (_typing) {
+      return '${hint(KeyAction.activate)}: connect · ${hint(KeyAction.back)}: back to destinations';
+    }
+    return '${hint(KeyAction.selectNext)}: next · ${hint(KeyAction.selectPrevious)}: previous · '
+        '${hint(KeyAction.activate)}: select · ${hint(KeyAction.quit)}: quit';
   }
 
   @override
@@ -338,9 +352,7 @@ class _NauvimWelcomeState extends State<NauvimWelcome> {
                   ),
                 const SizedBox(height: 8),
                 Text(
-                  _typing
-                      ? '${controller.keyBindings.hint(KeyContext.welcome, KeyAction.activate)}: connect · ${controller.keyBindings.hint(KeyContext.welcome, KeyAction.back)}: back to destinations'
-                      : '${controller.keyBindings.hint(KeyContext.welcome, KeyAction.selectNext)}: next · ${controller.keyBindings.hint(KeyContext.welcome, KeyAction.selectPrevious)}: previous · ${controller.keyBindings.hint(KeyContext.welcome, KeyAction.activate)}: select · ${controller.keyBindings.hint(KeyContext.welcome, KeyAction.quit)}: quit · ${controller.keyBindings.hint(KeyContext.welcome, KeyAction.back)}: cancel',
+                  _keyHints(),
                   style: TextStyle(color: onSurface.withValues(alpha: 0.6)),
                 ),
                 const SizedBox(height: 20),

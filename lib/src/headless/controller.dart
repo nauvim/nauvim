@@ -73,6 +73,7 @@ final class NauvimController extends ChangeNotifier {
   EditorFont _font = const EditorFont.fallback();
   WindowMargins? _windowMargins;
   SessionPhase _phase = SessionPhase.welcome;
+  bool _cancellingConnection = false;
   String _destination = '';
   List<String> _hosts = const [];
   NauvimKeyBindings _keyBindings = NauvimKeyBindings();
@@ -174,6 +175,7 @@ final class NauvimController extends ChangeNotifier {
   void _streamError(Object error) {
     if (_disposed) return;
     _finishUpdates();
+    _cancellingConnection = false;
     _resetAttachment();
     if (!closing) _phase = SessionPhase.welcome;
     _connectionError = error.toString();
@@ -319,7 +321,7 @@ final class NauvimController extends ChangeNotifier {
         };
         _changed();
       case 'frame':
-        if (closing) return;
+        if (closing || _cancellingConnection) return;
         final frame = update.frame;
         if (frame == null) return;
         final wasAttached = attached;
@@ -346,12 +348,14 @@ final class NauvimController extends ChangeNotifier {
         if (closing) return;
         _resetAttachment();
         _phase = SessionPhase.welcome;
-        _connectionError = update.message;
+        _connectionError = _cancellingConnection ? null : update.message;
+        _cancellingConnection = false;
         _refreshErrors();
         _changed();
       case 'error':
         if (update.message case final message?) reportError(message);
       case 'open_webview':
+        if (_cancellingConnection) return;
         final window = update.window;
         if (!closing && window != null) _previews.open(window);
       case 'close_webview':
@@ -483,7 +487,17 @@ final class NauvimController extends ChangeNotifier {
 
   Future<void> detach() async {
     final engine = _engine;
-    if (!_disposed && !closing && engine != null) await _guard(engine.detach);
+    if (_disposed || closing || engine == null || _cancellingConnection) return;
+
+    // Detach queues a command. A frame or failure can already be in transit
+    // before the engine returns to the welcome page.
+    _cancellingConnection = connecting;
+    try {
+      await engine.detach();
+    } catch (e) {
+      _cancellingConnection = false;
+      reportError(e.toString());
+    }
   }
 
   Future<void> _queue(Future<void> Function(NauvimEngine) operation) {

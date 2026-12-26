@@ -31,6 +31,11 @@ List<KeyBinding> _defaultWelcome() {
       action: KeyAction.selectPrevious,
     ),
     const KeyBinding(key: 'q', modifiers: 0, action: KeyAction.quit),
+    const KeyBinding(
+      key: 'c',
+      modifiers: 1,
+      action: KeyAction.cancelConnection,
+    ),
   ];
   // Preserve the original Enter/Escape behavior with any modifiers. Build the
   // shared defaults once, without temporary maps for each modifier set.
@@ -117,7 +122,10 @@ final class NauvimKeyBindings {
     final limit = action == KeyAction.back || action == KeyAction.quit ? 1 : 2;
     var count = 0;
     for (final binding in bindings(context)) {
-      if (binding.action != action) continue;
+      final alsoCancels =
+          action == KeyAction.cancelConnection &&
+          binding.action == KeyAction.back;
+      if (binding.action != action && !alsoCancels) continue;
       if (count != 0) buffer.write('/');
       final modifiers = binding.modifiers;
       final key = switch (binding.key) {

@@ -96,7 +96,11 @@ Restart after edits. Nauvim uses built-in settings if the default file is absent
 With the full example, choose **laptop** to open a local Neovim session.
 For **work**, set its hostname, SSH user, and Neovim path, then choose it
 after restarting Nauvim. The connected host appears in the toolbar.
-[SSH settings](#ssh) · [Connection errors](troubleshooting.md#connection-errors)
+
+To cancel SSH or Neovim RPC setup, press `Ctrl-c` or `Esc`. Nauvim returns to
+the destination list without reporting an error.
+
+[Welcome keys](key-bindings.md#welcome-actions) · [SSH settings](#ssh) · [Connection errors](troubleshooting.md#connection-errors)
 
 ## Hosts and startup
 

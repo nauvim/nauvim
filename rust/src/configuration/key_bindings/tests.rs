@@ -93,7 +93,8 @@ fn parses_context_actions_and_explicit_unbindings() {
     assert!(options("{}").unwrap().key_bindings.is_none());
     let bindings = options(
         r#"{key_bindings={
-        welcome={j=false, ['Ctrl-n']='select_next', ['Esc']='back'},
+        welcome={j=false, ['Ctrl-n']='select_next', ['Esc']='back',
+                 ['Ctrl-c']=false, ['Ctrl-g']='cancel_connection'},
         clipboard={['Ctrl-Shift-c']='copy', ['Super_v']='paste'},
         webview={['Alt-Left']='go_back', ['Alt_Right']='go_forward',
                  ['Ctrl-r']='reload', ['Esc']='focus_editor', ['Ctrl-w']='close'},
@@ -102,7 +103,17 @@ fn parses_context_actions_and_explicit_unbindings() {
     .unwrap()
     .key_bindings
     .unwrap();
-    assert_eq!(bindings.welcome.len(), 3);
+
+    assert_eq!(bindings.welcome.len(), 5);
+    let removed = bindings.welcome.iter().find(|b| b.key == "c").unwrap();
+    assert_eq!((removed.modifiers, removed.action), (CONTROL, None));
+
+    let cancel = bindings.welcome.iter().find(|b| b.key == "g").unwrap();
+    assert_eq!(
+        (cancel.modifiers, cancel.action),
+        (CONTROL, Some(KeyAction::CancelConnection))
+    );
+
     assert_eq!(
         bindings
             .welcome
@@ -127,6 +138,7 @@ fn rejects_invalid_actions_chords_and_normalized_duplicates() {
         "{welcome={j=true}}",
         "{welcome={j='copy'}}",
         "{clipboard={c='quit'}}",
+        "{clipboard={['Ctrl-c']='cancel_connection'}}",
         "{webview={r='paste'}}",
         "{welcome={j='nauvim.welcome.navigation.up'}}",
         "{welcome={['Ctrl-j']='select_next',['Control_j']='select_previous'}}",

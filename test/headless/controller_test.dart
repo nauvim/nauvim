@@ -553,6 +553,24 @@ void main() {
     },
   );
 
+  test(
+    'discards a late frame and failure while cancelling a connection',
+    () async {
+      await controller.connect('slow');
+      await controller.detach();
+      engine.events.add(Update(kind: 'frame', frame: frame()));
+      expect(controller.attached, isFalse);
+
+      engine.events.add(const Update(kind: 'welcome', message: 'Late failure'));
+      expect(controller.errors, isEmpty);
+      engine.events.add(const Update(kind: 'welcome'));
+
+      await controller.connect('retry');
+      engine.events.add(const Update(kind: 'welcome', message: 'Retry failed'));
+      expect(controller.errors, ['Retry failed']);
+    },
+  );
+
   test('keeps frame notifications separate from application chrome', () async {
     var chrome = 0, paints = 0;
     controller.addListener(() => chrome++);

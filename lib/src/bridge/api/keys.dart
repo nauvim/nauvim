@@ -23,6 +23,7 @@ enum KeyAction {
   goForward,
   close,
   focusEditor,
+  cancelConnection,
 }
 
 /// A logical key chord; modifiers match exactly and an absent action unbinds it.

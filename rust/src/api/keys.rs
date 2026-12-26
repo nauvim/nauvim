@@ -31,4 +31,5 @@ pub enum KeyAction {
     GoForward,
     Close,
     FocusEditor,
+    CancelConnection,
 }

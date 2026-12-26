@@ -451,6 +451,69 @@ async fn restores_the_last_client_area_only_when_startup_size_is_nil() {
 }
 
 #[tokio::test]
+async fn detach_silently_cancels_ssh_and_rpc_setup() {
+    use tokio::io::AsyncReadExt as _;
+    use tokio::net::TcpListener;
+
+    let root = tempfile::tempdir().unwrap();
+    let ssh = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let socket = root.path().join("host.sock");
+    let rpc = UnixListener::bind(&socket).unwrap();
+    let known_hosts = root.path().join("known_hosts");
+    fs::write(&known_hosts, "").unwrap();
+
+    let config = root.path().join("init.lua");
+    fs::write(
+        &config,
+        format!(
+            r#"return {{
+                ssh = {{config = false, known_hosts = {known_hosts:?}}},
+                hosts = {{
+                    remote = {{ssh = {{host_name = "127.0.0.1", port = {}}}}},
+                    local_host = {{socket = {socket:?}}},
+                }},
+            }}"#,
+            ssh.local_addr().unwrap().port(),
+        ),
+    )
+    .unwrap();
+
+    let (app, mut updates) = start_live_application(&config).await;
+    receive(&mut updates, "welcome").await;
+
+    // Wait for the client's first bytes without replying to either handshake.
+    timeout(Duration::from_secs(3), async {
+        app.connect("remote".into(), 80, 24).await.unwrap();
+        receive(&mut updates, "connecting").await;
+        let (mut remote, _) = ssh.accept().await.unwrap();
+        remote.read_u8().await.unwrap();
+
+        app.detach().await.unwrap();
+        let update = updates.recv().await.unwrap();
+        assert_eq!(update.kind, "welcome");
+        assert_eq!(update.message, None);
+
+        app.connect("local_host".into(), 80, 24).await.unwrap();
+        let update = updates.recv().await.unwrap();
+        assert_eq!(update.kind, "connecting");
+        drop(remote);
+        let (mut local, _) = rpc.accept().await.unwrap();
+        local.read_u8().await.unwrap();
+
+        app.detach().await.unwrap();
+        let update = updates.recv().await.unwrap();
+        assert_eq!(update.kind, "welcome");
+        assert_eq!(update.message, None);
+
+        drop(local);
+        app.close().await.unwrap();
+        assert_eq!(updates.recv().await.unwrap().kind, "shutdown");
+    })
+    .await
+    .expect("Cancellation should not wait for either peer");
+}
+
+#[tokio::test]
 async fn close_cancels_a_pending_attachment_and_preserves_its_socket() {
     let root = tempfile::tempdir().unwrap();
     let socket = root.path().join("host.sock");

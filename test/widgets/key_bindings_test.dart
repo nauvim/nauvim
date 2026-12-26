@@ -237,6 +237,19 @@ void main() {
   });
 
   for (final target in [TargetPlatform.linux, TargetPlatform.macOS]) {
+    testWidgets('forwards Ctrl-c to the attached editor on ${target.name}', (
+      tester,
+    ) async {
+      final engine = (await editor(tester, target)).engine;
+
+      await chord(tester, LogicalKeyboardKey.keyC, [
+        LogicalKeyboardKey.controlLeft,
+      ]);
+
+      expect(engine.inputs, ['<C-c>']);
+      expect(engine.detaches, 0);
+    });
+
     testWidgets('keeps default clipboard shortcuts on ${target.name}', (
       tester,
     ) async {
